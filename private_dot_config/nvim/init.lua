@@ -50,3 +50,9 @@ vim.opt.rtp:prepend(lazypath)
 
 -- Configure Plugins
 require("lazy").setup({ { import = "plugins" } })
+
+-- Always-on Git widget (local module)
+vim.keymap.set("n", "<leader>gw", function()
+  require("git-widget").toggle()
+end, { desc = "Toggle Git widget" })
+require("git-widget").setup()
