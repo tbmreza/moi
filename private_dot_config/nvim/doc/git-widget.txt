@@ -1,0 +1,174 @@
+*git-widget.txt*  Floating Git panel for the status/add/commit/undo loop
+
+==============================================================================
+CONTENTS                                                *git-widget-contents*
+
+  1. Overview ............................................ |git-widget|
+  2. Passive mode ........................................ |git-widget-passive|
+  3. Action mode ......................................... |git-widget-action|
+  4. Keys ................................................ |git-widget-keys|
+  5. Committing .......................................... |git-widget-commit|
+  6. Undoing commits ..................................... |git-widget-undo|
+  7. Configuration ....................................... |git-widget-config|
+  8. Highlights .......................................... |git-widget-highlights|
+
+==============================================================================
+1. OVERVIEW                                                       *git-widget*
+
+A small floating window that replaces the `git status`, `git add`,
+`git commit` and `git reset --soft HEAD~n` round trips to a terminal. It has
+two modes:
+
+  passive   Always visible in a corner, never takes focus.
+  action    Focused and expanded, with single-key actions on files and
+            commits.
+
+Global mappings (set in init.lua):
+
+  <leader>gw    Enter action mode (opens the widget if it is hidden).
+  <leader>gW    Show or hide the widget.
+
+Git runs asynchronously, so the editor never waits on it, except for the few
+quick reads noted below.
+
+==============================================================================
+2. PASSIVE MODE                                           *git-widget-passive*
+
+>
+    ╭──── main ↑2 ────╮
+    │ +1  ~2  ?1      │
+    │ 6a8c368 subject │
+    ╰─────────────────╯
+<
+Title: current branch, plus `↑n` when n commits are not yet pushed to the
+upstream branch. Body: staged (+), unstaged (~, includes conflicts) and
+untracked (?) file counts, then the last commit.
+
+It follows the repository of the current buffer and refreshes on cursor
+moves, buffer switches, writes, focus, and every `poll_interval` ms (to catch
+git commands run elsewhere).
+
+                                                            *git-widget-dodge*
+When the cursor gets within `margin` cells of the widget's home corner, the
+widget moves to the opposite corner (`dodge_anchor`) and comes back once the
+home corner is clear. If the screen is so small that the cursor is near both
+corners, it stays where it is.
+
+==============================================================================
+3. ACTION MODE                                             *git-widget-action*
+
+>
+    ╭──────────── main ↑2 ───────────╮
+    │ Staged                         │
+    │   M lua/git-widget/init.lua    │
+    │ Unstaged                       │
+    │   M AGENTS.md                  │
+    │ Untracked                      │
+    │   ? .chezmoiignore             │
+    │ Recent                         │
+    │   6a8c368 plugin dev           │
+    │   71f29c6 lsp structure        │
+    ╰ s stage  cc commit  ca amend  R undo ╯
+<
+<leader>gw focuses the widget. It grows to fit, stops dodging, and lists
+files by section (Staged, Unmerged, Unstaged, Untracked; empty sections are
+hidden) and the `recent` most recent commits. A file with both staged and
+unstaged changes appears in both sections.
+
+The repository is fixed when you enter action mode: the one containing the
+buffer you came from.
+
+Leave with `q` or <Esc> (focus returns to the window you came from).
+Switching windows any other way, or opening a file or the commit editor,
+also returns the widget to passive mode.
+
+==============================================================================
+4. KEYS                                                      *git-widget-keys*
+
+In action mode:
+
+  s         On a file: stage it, or unstage it if it is in Staged.
+            In Visual mode: the same for every file in the selection.
+            Runs `git add` / `git restore --staged`.
+  S         Stage everything (`git add -A`).
+  U         Unstage everything.
+  cc        Commit the staged changes. See |git-widget-commit|.
+  ca        Amend the last commit (message pre-filled). Staged changes are
+            included in the amended commit.
+  R         On a Recent commit: undo that commit and every commit above it.
+  {count}R  Undo the last {count} commits, from any line.
+            See |git-widget-undo|.
+  <CR>      On a file: open it. On a commit: show it (`git show`) in a
+            split; `q` closes the split.
+  g?        Open this help.
+  q  <Esc>  Back to passive mode.
+
+==============================================================================
+5. COMMITTING                                              *git-widget-commit*
+
+`cc` and `ca` open a floating editor with 'filetype' gitcommit, so the usual
+commit-message highlighting (subject length, blank second line) applies.
+Lines starting with `#` are ignored; they list the staged files for
+reference.
+
+  :w        Commit (`git commit --cleanup=strip -F -`).
+  :wq       Commit and close.
+  :q!       Abort.
+
+An empty message (only comments and blank lines) is refused.
+
+If the commit fails, for example because a pre-commit hook rejects it, the
+error is shown and the message is kept: the next `cc` or `ca` opens with it
+pre-filled.
+
+==============================================================================
+6. UNDOING COMMITS                                           *git-widget-undo*
+
+`R` runs `git reset --soft HEAD~n`. The commits are removed from the branch
+but their changes come back as staged changes, so nothing in the working
+tree is lost. Fix things up and commit again. The undone commits stay
+reachable through `git reflog` until git garbage-collects them.
+
+There is no confirmation prompt. `R` refuses to run while a merge, rebase,
+cherry-pick or revert is in progress. It cannot undo the repository's first
+commit (git has no commit before it to reset to).
+
+Commits that were already pushed will need a force push after undoing them.
+
+==============================================================================
+7. CONFIGURATION                                           *git-widget-config*
+
+Pass overrides to setup(); defaults shown:
+>lua
+    require("git-widget").setup({
+      anchor = "NE",        -- home corner (top-right)
+      dodge_anchor = "SW",  -- corner to move to when the cursor is near
+      margin = 3,           -- cells of clearance before dodging
+      debounce = 200,       -- ms between a cursor move and a refresh
+      poll_interval = 2000, -- ms between background refreshes
+      width = 40,           -- passive width; action mode widens to fit
+      recent = 2,           -- commits listed under Recent
+      border = "rounded",
+      auto_open = true,     -- show the widget on startup
+    })
+<
+Lua API: `require("git-widget")` has `.focus()` (enter action mode),
+`.toggle()` (show/hide) and `.close()`.
+
+==============================================================================
+8. HIGHLIGHTS                                          *git-widget-highlights*
+
+All are defined with `default = true`, so a colorscheme or your config can
+override them.
+
+  GitWidgetNormal      Window background    (NormalFloat)
+  GitWidgetBorder      Border               (FloatBorder)
+  GitWidgetHeader      Section headers      (Title)
+  GitWidgetStaged      Staged status letter (Added)
+  GitWidgetUnstaged    Unstaged letter      (Changed)
+  GitWidgetUnmerged    Conflict letter      (DiagnosticError)
+  GitWidgetUntracked   Untracked letter     (Comment)
+  GitWidgetHash        Commit hashes        (Identifier)
+  GitWidgetDim         "nothing to commit"  (Comment)
+
+ vim:tw=78:ts=8:ft=help:norl:
