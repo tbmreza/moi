@@ -11,7 +11,7 @@ local M = {}
 -- (see lua/plugins/mason.lua) and we enable them below. To add a server:
 --   1. append its name here,
 --   2. optionally add an override file at lua/lsp/servers/<name>.lua.
-M.servers = { "lua_ls", "pyright", "clangd", "ts_ls", "bashls" }
+M.servers = { "lua_ls", "pyright", "ts_ls", "bashls" } -- clangd: disabled for now (not writing C/C++)
 
 local overrides = require("lsp.servers")
 
